@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>雨夜螢舟</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="game-shell">
+    <canvas id="game-canvas" aria-label="雨夜螢舟遊戲畫面"></canvas>
+
+    <!-- 遊戲中頂部介面 -->
+    <div id="hud" class="hud hidden">
+      <div class="hud-left">
+        <div class="score-wrap">
+          <span class="label">得分</span>
+          <span id="score-val" class="score-val">0</span>
+        </div>
+        <div id="stage-badge" class="stage-badge">微雨</div>
+      </div>
+
+      <div class="hud-center">
+        <div id="combo-wrap" class="combo-wrap hidden">
+          <span id="combo-val" class="combo-val">0</span>
+          <span class="combo-label">連擊</span>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <div id="lanterns" class="lanterns" aria-label="剩餘提燈"></div>
+        <button id="mute-btn" class="icon-btn" type="button" aria-label="切換音效">
+          <span id="mute-icon">♪</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 開始畫面 -->
+    <div id="start-overlay" class="overlay">
+      <div class="paper-card">
+        <div class="seal-mark">夜渡</div>
+        <h1 class="game-title">雨夜螢舟</h1>
+        <p class="subtitle">撐一傘星雨，渡一河微光</p>
+
+        <div class="rules-box">
+          <div class="rule-item">
+            <span class="rule-tag">滑動閃避</span>
+            <p>單指左右拖曳控制小舟，避開河面上的墨色暗礁與漩渦。</p>
+          </div>
+          <div class="rule-item">
+            <span class="rule-tag">節奏轉傘</span>
+            <p>空中落下發光雨露時，趁金色光環收縮至傘面瞬間<strong>輕點螢幕</strong>轉傘彈接，化作螢火得分！</p>
+          </div>
+          <div class="rule-item">
+            <span class="rule-tag">提燈微光</span>
+            <p>船頭共有三盞提燈，撞上障礙會熄滅一盞，全數熄滅即結束航程。</p>
+          </div>
+        </div>
+
+        <button id="start-btn" class="primary-btn" type="button">啟航渡河</button>
+        <p class="hint-text">建議開啟聲音，感受雨夜五聲音階節拍</p>
+      </div>
+    </div>
+
+    <!-- 結束畫面 -->
+    <div id="gameover-overlay" class="overlay hidden">
+      <div class="paper-card">
+        <div id="result-seal" class="seal-mark">夜盡</div>
+        <h2 class="result-title">燈火暫歇</h2>
+        <p id="result-rank" class="result-rank">月下舟客</p>
+
+        <div class="stats-grid">
+          <div class="stat-cell">
+            <span class="stat-name">本次得分</span>
+            <span id="final-score" class="stat-num">0</span>
+          </div>
+          <div class="stat-cell">
+            <span class="stat-name">最高連擊</span>
+            <span id="final-combo" class="stat-num">0</span>
+          </div>
+          <div class="stat-cell">
+            <span class="stat-name">完美彈雨</span>
+            <span id="final-perfect" class="stat-num">0</span>
+          </div>
+          <div class="stat-cell">
+            <span class="stat-name">最佳紀錄</span>
+            <span id="best-score" class="stat-num">0</span>
+          </div>
+        </div>
+
+        <button id="restart-btn" class="primary-btn" type="button">再玩一次</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="audio.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
