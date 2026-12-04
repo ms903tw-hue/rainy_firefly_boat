@@ -454,24 +454,58 @@ body {
 (function (global) {
   "use strict";
 
-  // 日式陽音階（Yo scale: D, E, G, A, B）溫潤且具夜色氛圍
-  const PENTATONIC = [
+  // 日式夜河音階（D 小調五聲為主，兼顧古箏與笛聲和聲）
+  const CATCH_SCALE = [
     293.66, // D4
     329.63, // E4
     392.00, // G4
     440.00, // A4
-    493.88, // B4
+    523.25, // C5
     587.33, // D5
     659.25, // E5
     783.99, // G5
     880.00, // A5
-    987.77  // B5
+    1046.50 // C6
+  ];
+
+  // 四小節循環和弦（Dm9 -> Bbmaj7 -> C6 -> Am7）
+  const CHORDS = [
+    [146.83, 220.00, 329.63, 349.23],
+    [116.54, 174.61, 220.00, 293.66],
+    [130.81, 196.00, 220.00, 329.63],
+    [110.00, 164.81, 196.00, 261.63]
+  ];
+
+  // 16 拍古箏主旋律（0 代表休止，讓旋律有呼吸感）
+  const KOTO_MELODY = [
+    587.33, 0, 523.25, 440.00,
+    392.00, 440.00, 587.33, 0,
+    659.25, 587.33, 523.25, 440.00,
+    392.00, 0, 329.63, 440.00
+  ];
+
+  // 16 拍八分音符點綴音（驟雨／百螢夜行時加入流水琶音）
+  const KOTO_ARP = [
+    440.00, 587.33, 440.00, 523.25,
+    349.23, 440.00, 523.25, 440.00,
+    523.25, 659.25, 587.33, 523.25,
+    392.00, 440.00, 523.25, 392.00
+  ];
+
+  // 夜霧以上加入的竹笛長音副旋律
+  const FLUTE_MELODY = [
+    0, 0, 880.00, 0,
+    783.99, 0, 0, 0,
+    0, 0, 659.25, 0,
+    587.33, 0, 0, 0
   ];
 
   class SoundEngine {
     constructor() {
       this.ctx = null;
       this.master = null;
+      this.reverbBus = null;
+      this.noiseBuffer = null;
       this.rainGain = null;
       this.rainSource = null;
       this.muted = false;
@@ -485,9 +519,11 @@ body {
       if (!this.ctx) {
         this.ctx = new AudioCtx();
         this.master = this.ctx.createGain();
-        this.master.gain.value = this.muted ? 0 : 0.72;
+        this.master.gain.value = this.muted ? 0 : 0.78;
         this.master.connect(this.ctx.destination);
-        this._initRain();
+
+        this._initReverb();
+        this._initNoiseAndRain();
         this.ready = true;
       }
 
@@ -496,14 +532,37 @@ body {
       }
     }
 
-    _initRain() {
+    // 柔和延遲殘響匯流排，營造水面空靈空間感
+    _initReverb() {
+      const delay = this.ctx.createDelay(1.0);
+      delay.delayTime.value = 0.28;
+
+      const feedback = this.ctx.createGain();
+      feedback.gain.value = 0.34;
+
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.value = 2100;
+
+      const wet = this.ctx.createGain();
+      wet.gain.value = 0.42;
+
+      delay.connect(filter);
+      filter.connect(feedback);
+      feedback.connect(delay);
+      filter.connect(wet);
+      wet.connect(this.master);
+
+      this.reverbBus = delay;
+    }
+
+    _initNoiseAndRain() {
       if (!this.ctx) return;
       const sampleRate = this.ctx.sampleRate;
       const length = sampleRate * 2.5;
       const buffer = this.ctx.createBuffer(1, length, sampleRate);
       const data = buffer.getChannelData(0);
 
-      // 粉紅感柔和雨聲
       let b0 = 0;
       let b1 = 0;
       let b2 = 0;
@@ -514,6 +573,7 @@ body {
         b2 = 0.950 * b2 + white * 0.048;
         data[i] = (b0 + b1 + b2 + white * 0.02) * 0.35;
       }
+      this.noiseBuffer = buffer;
 
       const source = this.ctx.createBufferSource();
       source.buffer = buffer;
@@ -521,8 +581,8 @@ body {
 
       const filter = this.ctx.createBiquadFilter();
       filter.type = "bandpass";
-      filter.frequency.value = 1150;
-      filter.Q.value = 0.7;
+      filter.frequency.value = 1100;
+      filter.Q.value = 0.65;
 
       const gain = this.ctx.createGain();
       gain.gain.value = 0.0;
@@ -540,147 +600,364 @@ body {
       if (!this.ctx || !this.rainGain) return;
       const now = this.ctx.currentTime;
       this.rainGain.gain.cancelScheduledValues(now);
-      this.rainGain.gain.setTargetAtTime(level, now, 0.25);
+      this.rainGain.gain.setTargetAtTime(level, now, 0.35);
     }
 
     toggleMute() {
       this.muted = !this.muted;
       if (this.ctx && this.master) {
         const now = this.ctx.currentTime;
-        this.master.gain.setTargetAtTime(this.muted ? 0 : 0.72, now, 0.04);
+        this.master.gain.setTargetAtTime(this.muted ? 0 : 0.78, now, 0.04);
       }
       return this.muted;
     }
 
-    // 輕柔木鼓節拍
-    playBeat(accent) {
-      if (!this.ctx || this.muted) return;
-      const now = this.ctx.currentTime;
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-
-      osc.type = "triangle";
-      const startFreq = accent ? 175 : 138;
-      osc.frequency.setValueAtTime(startFreq, now);
-      osc.frequency.exponentialRampToValueAtTime(62, now + 0.09);
-
-      gain.gain.setValueAtTime(accent ? 0.13 : 0.075, now);
-      gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.11);
-
-      osc.connect(gain);
-      gain.connect(this.master);
-      osc.start(now);
-      osc.stop(now + 0.12);
-    }
-
-    // 轉傘揮動微風聲
-    playSpin() {
-      if (!this.ctx || this.muted) return;
-      const now = this.ctx.currentTime;
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(280, now);
-      osc.frequency.exponentialRampToValueAtTime(520, now + 0.07);
-      osc.frequency.exponentialRampToValueAtTime(220, now + 0.15);
-
-      gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(0.09, now + 0.03);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
-
-      osc.connect(gain);
-      gain.connect(this.master);
-      osc.start(now);
-      osc.stop(now + 0.17);
-    }
-
-    // 成功彈接星雨露珠（隨連擊遞升的風鈴／水滴琴音）
-    playCatch(combo, isPerfect) {
-      if (!this.ctx || this.muted) return;
-      const now = this.ctx.currentTime;
-      const idx = Math.min(Math.max(combo - 1, 0), PENTATONIC.length - 1);
-      const baseFreq = PENTATONIC[idx];
-
-      // 主音（清透水滴鐘琴感）
+    // 古箏撥弦音色
+    _playKoto(freq, time, vol, dur) {
       const osc1 = this.ctx.createOscillator();
-      const gain1 = this.ctx.createGain();
-      osc1.type = "sine";
-      osc1.frequency.setValueAtTime(baseFreq, now);
+      const osc2 = this.ctx.createOscillator();
+      const filter = this.ctx.createBiquadFilter();
+      const gain = this.ctx.createGain();
 
-      gain1.gain.setValueAtTime(0.001, now);
-      gain1.gain.linearRampToValueAtTime(isPerfect ? 0.28 : 0.2, now + 0.012);
-      gain1.gain.exponentialRampToValueAtTime(0.0008, now + (isPerfect ? 0.52 : 0.34));
+      osc1.type = "triangle";
+      osc2.type = "sine";
+      osc1.frequency.setValueAtTime(freq, time);
+      osc2.frequency.setValueAtTime(freq * 2, time);
 
-      osc1.connect(gain1);
-      gain1.connect(this.master);
-      osc1.start(now);
-      osc1.stop(now + 0.55);
+      filter.type = "lowpass";
+      filter.frequency.setValueAtTime(Math.min(4200, freq * 6), time);
+      filter.frequency.exponentialRampToValueAtTime(Math.max(420, freq * 1.4), time + dur * 0.65);
 
-      // 完美時疊加高八度泛音風鈴聲
-      if (isPerfect) {
-        const osc2 = this.ctx.createOscillator();
-        const gain2 = this.ctx.createGain();
-        osc2.type = "triangle";
-        osc2.frequency.setValueAtTime(baseFreq * 2, now + 0.035);
+      gain.gain.setValueAtTime(0.0008, time);
+      gain.gain.linearRampToValueAtTime(vol, time + 0.009);
+      gain.gain.exponentialRampToValueAtTime(0.0008, time + dur);
 
-        gain2.gain.setValueAtTime(0.001, now + 0.035);
-        gain2.gain.linearRampToValueAtTime(0.11, now + 0.05);
-        gain2.gain.exponentialRampToValueAtTime(0.0008, now + 0.42);
+      osc1.connect(filter);
+      osc2.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.master);
+      gain.connect(this.reverbBus);
 
-        osc2.connect(gain2);
-        gain2.connect(this.master);
-        osc2.start(now + 0.035);
-        osc2.stop(now + 0.45);
+      osc1.start(time);
+      osc2.start(time);
+      osc1.stop(time + dur + 0.04);
+      osc2.stop(time + dur + 0.04);
+    }
+
+    // 暖夜和弦墊音
+    _playPadChord(notes, time, dur, vol) {
+      for (let i = 0; i < notes.length; i++) {
+        const osc = this.ctx.createOscillator();
+        const filter = this.ctx.createBiquadFilter();
+        const gain = this.ctx.createGain();
+
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(notes[i], time);
+
+        filter.type = "lowpass";
+        filter.frequency.value = 900;
+
+        gain.gain.setValueAtTime(0.0008, time);
+        gain.gain.linearRampToValueAtTime(vol, time + 0.35);
+        gain.gain.exponentialRampToValueAtTime(0.0008, time + dur);
+
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.master);
+
+        osc.start(time);
+        osc.stop(time + dur + 0.05);
       }
     }
 
-    // 撞到暗礁或漩渦的悶響
-    playHit() {
-      if (!this.ctx || this.muted) return;
-      const now = this.ctx.currentTime;
+    // 柔和竹笛長音（附微顫音）
+    _playFlute(freq, time, dur, vol) {
       const osc = this.ctx.createOscillator();
+      const lfo = this.ctx.createOscillator();
+      const lfoGain = this.ctx.createGain();
       const gain = this.ctx.createGain();
 
-      osc.type = "sawtooth";
-      osc.frequency.setValueAtTime(145, now);
-      osc.frequency.exponentialRampToValueAtTime(42, now + 0.28);
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, time);
 
-      const filter = this.ctx.createBiquadFilter();
-      filter.type = "lowpass";
-      filter.frequency.value = 340;
+      lfo.type = "sine";
+      lfo.frequency.value = 5.2;
+      lfoGain.gain.value = 5.5;
+      lfo.connect(lfoGain);
+      lfoGain.connect(osc.frequency);
 
-      gain.gain.setValueAtTime(0.28, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+      gain.gain.setValueAtTime(0.0008, time);
+      gain.gain.linearRampToValueAtTime(vol, time + 0.22);
+      gain.gain.setTargetAtTime(vol * 0.72, time + 0.25, 0.28);
+      gain.gain.exponentialRampToValueAtTime(0.0008, time + dur);
 
-      osc.connect(filter);
-      filter.connect(gain);
+      osc.connect(gain);
       gain.connect(this.master);
-      osc.start(now);
-      osc.stop(now + 0.32);
+      gain.connect(this.reverbBus);
+
+      osc.start(time);
+      lfo.start(time);
+      osc.stop(time + dur + 0.05);
+      lfo.stop(time + dur + 0.05);
     }
 
-    // 航程結束的和弦餘韻
-    playGameOver() {
+    // 太鼓與拍子木節奏
+    _playTaiko(time, heavy) {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(heavy ? 125 : 98, time);
+      osc.frequency.exponentialRampToValueAtTime(44, time + (heavy ? 0.19 : 0.11));
+
+      gain.gain.setValueAtTime(heavy ? 0.22 : 0.09, time);
+      gain.gain.exponentialRampToValueAtTime(0.0008, time + (heavy ? 0.22 : 0.13));
+
+      osc.connect(gain);
+      gain.connect(this.master);
+      osc.start(time);
+      osc.stop(time + 0.24);
+    }
+
+    _playWoodblock(time, vol) {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(920, time);
+      osc.frequency.exponentialRampToValueAtTime(640, time + 0.045);
+
+      gain.gain.setValueAtTime(vol, time);
+      gain.gain.exponentialRampToValueAtTime(0.0008, time + 0.06);
+
+      osc.connect(gain);
+      gain.connect(this.master);
+      gain.connect(this.reverbBus);
+      osc.start(time);
+      osc.stop(time + 0.07);
+    }
+
+    // 動態和風雨夜配樂（每拍觸發，隨階段豐富編曲）
+    playMusicBeat(beatNumber, stageIndex, beatDur) {
       if (!this.ctx || this.muted) return;
       const now = this.ctx.currentTime;
-      const notes = [440.0, 392.0, 293.66];
-      notes.forEach(function (freq, i) {
-        const t = now + i * 0.14;
+      const step = (beatNumber - 1) % 16;
+      const bar = Math.floor(step / 4);
+      const beatInBar = step % 4;
+
+      // 1. 每小節首拍舖上溫暖夜河和弦
+      if (beatInBar === 0) {
+        this._playPadChord(CHORDS[bar], now, beatDur * 4.15, 0.042);
+      }
+
+      // 2. 太鼓與拍子木節奏骨架
+      if (beatInBar === 0) {
+        this._playTaiko(now, true);
+      } else if (beatInBar === 2) {
+        this._playTaiko(now, false);
+        if (stageIndex >= 1) {
+          this._playWoodblock(now + beatDur * 0.5, 0.045);
+        }
+      } else if (stageIndex >= 2 && beatInBar === 3) {
+        this._playWoodblock(now, 0.05);
+      }
+
+      // 3. 古箏主旋律
+      const mel = KOTO_MELODY[step];
+      if (mel > 0) {
+        this._playKoto(mel, now, 0.11, beatDur * 1.45);
+      }
+
+      // 4. 階段 1（夜霧）起加入悠揚竹笛副旋律
+      if (stageIndex >= 1) {
+        const fluteNote = FLUTE_MELODY[step];
+        if (fluteNote > 0) {
+          this._playFlute(fluteNote, now, beatDur * 2.2, 0.055);
+        }
+      }
+
+      // 5. 階段 2（驟雨）起加入八分音符古箏流水琶音
+      if (stageIndex >= 2) {
+        const arpNote = KOTO_ARP[step];
+        if (arpNote > 0) {
+          this._playKoto(arpNote, now + beatDur * 0.5, 0.065, beatDur * 0.9);
+        }
+      }
+
+      // 6. 階段 3（百螢夜行）加入清亮風鈴星點
+      if (stageIndex >= 3 && (beatInBar === 1 || beatInBar === 3)) {
+        const chimeFreq = CATCH_SCALE[5 + ((step * 3) % 5)];
+        this._playKoto(chimeFreq * 2, now + beatDur * 0.25, 0.035, 0.55);
+      }
+    }
+
+    // 啟航開場古箏三連音
+    playStart() {
+      if (!this.ctx || this.muted) return;
+      const now = this.ctx.currentTime;
+      const notes = [293.66, 440.00, 587.33];
+      for (let i = 0; i < notes.length; i++) {
+        this._playKoto(notes[i], now + i * 0.085, 0.14, 0.65);
+      }
+    }
+
+    // 進入新階段的清幽神社鈴音
+    playStageUp() {
+      if (!this.ctx || this.muted) return;
+      const now = this.ctx.currentTime;
+      const freqs = [587.33, 880.00, 1174.66];
+      for (let i = 0; i < freqs.length; i++) {
         const osc = this.ctx.createOscillator();
         const gain = this.ctx.createGain();
         osc.type = "sine";
-        osc.frequency.setValueAtTime(freq, t);
-
-        gain.gain.setValueAtTime(0.001, t);
-        gain.gain.linearRampToValueAtTime(0.16, t + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.0008, t + 0.72);
-
+        osc.frequency.setValueAtTime(freqs[i], now + i * 0.04);
+        gain.gain.setValueAtTime(0.001, now + i * 0.04);
+        gain.gain.linearRampToValueAtTime(0.09 / (i + 1), now + i * 0.04 + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0008, now + 1.15);
         osc.connect(gain);
         gain.connect(this.master);
-        osc.start(t);
-        osc.stop(t + 0.75);
-      }, this);
+        gain.connect(this.reverbBus);
+        osc.start(now + i * 0.04);
+        osc.stop(now + 1.2);
+      }
+    }
+
+    // 轉傘：紙傘旋風沙沙聲＋竹骨清響
+    playSpin() {
+      if (!this.ctx || this.muted) return;
+      const now = this.ctx.currentTime;
+
+      if (this.noiseBuffer) {
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.noiseBuffer;
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = "bandpass";
+        filter.frequency.setValueAtTime(520, now);
+        filter.frequency.exponentialRampToValueAtTime(2200, now + 0.11);
+        filter.frequency.exponentialRampToValueAtTime(680, now + 0.22);
+        filter.Q.value = 1.6;
+
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.18, now + 0.05);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+
+        src.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.master);
+        src.start(now, Math.random() * 1.2, 0.24);
+      }
+
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(340, now);
+      osc.frequency.exponentialRampToValueAtTime(620, now + 0.07);
+      gain.gain.setValueAtTime(0.055, now);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.1);
+      osc.connect(gain);
+      gain.connect(this.master);
+      osc.start(now);
+      osc.stop(now + 0.11);
+    }
+
+    // 彈接星雨露珠（清透水滴＋琉璃風鈴，每 5 連擊觸發古箏刮奏！）
+    playCatch(combo, isPerfect) {
+      if (!this.ctx || this.muted) return;
+      const now = this.ctx.currentTime;
+      const idx = Math.min(Math.max(combo - 1, 0), CATCH_SCALE.length - 1);
+      const baseFreq = CATCH_SCALE[idx];
+
+      // 水滴清音
+      const dropOsc = this.ctx.createOscillator();
+      const dropGain = this.ctx.createGain();
+      dropOsc.type = "sine";
+      dropOsc.frequency.setValueAtTime(baseFreq * 0.75, now);
+      dropOsc.frequency.exponentialRampToValueAtTime(baseFreq, now + 0.028);
+
+      dropGain.gain.setValueAtTime(0.001, now);
+      dropGain.gain.linearRampToValueAtTime(isPerfect ? 0.26 : 0.19, now + 0.01);
+      dropGain.gain.exponentialRampToValueAtTime(0.0008, now + (isPerfect ? 0.56 : 0.36));
+
+      dropOsc.connect(dropGain);
+      dropGain.connect(this.master);
+      dropGain.connect(this.reverbBus);
+      dropOsc.start(now);
+      dropOsc.stop(now + 0.58);
+
+      // 完美判定：琉璃風鈴雙泛音和聲
+      if (isPerfect) {
+        const bellNotes = [baseFreq * 1.5, baseFreq * 2];
+        for (let i = 0; i < bellNotes.length; i++) {
+          const t = now + 0.025 + i * 0.03;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(bellNotes[i], t);
+          gain.gain.setValueAtTime(0.001, t);
+          gain.gain.linearRampToValueAtTime(0.11 / (i + 1), t + 0.01);
+          gain.gain.exponentialRampToValueAtTime(0.0008, t + 0.48);
+          osc.connect(gain);
+          gain.connect(this.master);
+          gain.connect(this.reverbBus);
+          osc.start(t);
+          osc.stop(t + 0.5);
+        }
+      }
+
+      // 每滿 5 連擊：華麗古箏五聲上行刮奏
+      if (combo > 0 && combo % 5 === 0) {
+        for (let i = 0; i < 5; i++) {
+          const f = CATCH_SCALE[3 + i];
+          this._playKoto(f, now + 0.04 + i * 0.042, 0.085, 0.45);
+        }
+      }
+    }
+
+    // 撞到暗礁：低沉木船悶撞＋水花濺聲
+    playHit() {
+      if (!this.ctx || this.muted) return;
+      const now = this.ctx.currentTime;
+
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(135, now);
+      osc.frequency.exponentialRampToValueAtTime(38, now + 0.25);
+
+      gain.gain.setValueAtTime(0.32, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+
+      osc.connect(gain);
+      gain.connect(this.master);
+      osc.start(now);
+      osc.stop(now + 0.3);
+
+      if (this.noiseBuffer) {
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.noiseBuffer;
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = "lowpass";
+        filter.frequency.setValueAtTime(1400, now);
+        filter.frequency.exponentialRampToValueAtTime(320, now + 0.26);
+
+        const nGain = this.ctx.createGain();
+        nGain.gain.setValueAtTime(0.24, now);
+        nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+
+        src.connect(filter);
+        filter.connect(nGain);
+        nGain.connect(this.master);
+        src.start(now, 0.2, 0.3);
+      }
+    }
+
+    // 航程結束的古箏餘韻收尾
+    playGameOver() {
+      if (!this.ctx || this.muted) return;
+      const now = this.ctx.currentTime;
+      const notes = [587.33, 523.25, 440.00, 293.66];
+      for (let i = 0; i < notes.length; i++) {
+        this._playKoto(notes[i], now + i * 0.16, 0.14, 0.95);
+      }
     }
   }
 
@@ -968,7 +1245,7 @@ body {
     startOverlay.classList.add("hidden");
     gameoverOverlay.classList.add("hidden");
     hudEl.classList.remove("hidden");
-    sound.playSpin();
+    sound.playStart();
   }
 
   function endGame() {
@@ -1295,6 +1572,8 @@ body {
         if (stageIndex !== i) {
           stageIndex = i;
           updateHUD();
+          sound.playStageUp();
+          sound.setRainLevel(i >= 2 ? 0.2 : 0.14);
           floatTexts.push({
             x: W * 0.5,
             y: H * 0.36,
@@ -1369,13 +1648,13 @@ body {
       shakeTime = Math.max(0, shakeTime - dt);
     }
 
-    // 節拍器（同步背景木鼓與星雨露珠）
+    // 節拍器（同步和風動態配樂與星雨露珠）
     const beatDuration = 60 / stage.bpm;
     beatTimer += dt;
     if (beatTimer >= beatDuration) {
       beatTimer -= beatDuration;
       beatCount += 1;
-      sound.playBeat(beatCount % 4 === 1);
+      sound.playMusicBeat(beatCount, stageIndex, beatDuration);
 
       if (beatCount % stage.dewEveryBeats === 0) {
         spawnDew(beatDuration);
