@@ -4,7 +4,364 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>雨夜螢舟</title>
-  <link rel="stylesheet" href="style.css">
+  <style>
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #0d1626;
+  font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif TC", "PMingLiU", Georgia, serif;
+  color: #f4ecd8;
+  touch-action: none;
+}
+
+#game-shell {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 25%, #1a2d4a 0%, #0b1322 78%);
+  overflow: hidden;
+}
+
+#game-canvas {
+  display: block;
+  touch-action: none;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* 頂部 HUD */
+.hud {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100%;
+  max-width: 520px;
+  padding: 14px 16px 8px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.hud-left {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.score-wrap {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  background: rgba(12, 22, 39, 0.52);
+  border: 1px solid rgba(244, 232, 198, 0.25);
+  border-radius: 999px;
+  padding: 4px 12px;
+  backdrop-filter: blur(4px);
+}
+
+.score-wrap .label {
+  font-size: 12px;
+  color: #cfd8e3;
+  letter-spacing: 0.12em;
+}
+
+.score-val {
+  font-size: 20px;
+  font-weight: 700;
+  color: #ffe7a8;
+  font-variant-numeric: tabular-nums;
+}
+
+.stage-badge {
+  align-self: flex-start;
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  padding: 2px 9px;
+  border-radius: 4px;
+  background: rgba(186, 66, 52, 0.78);
+  color: #fff6e5;
+  border: 1px solid rgba(255, 225, 185, 0.35);
+}
+
+.hud-center {
+  display: flex;
+  justify-content: center;
+  min-width: 72px;
+}
+
+.combo-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 3px 12px;
+  border-radius: 10px;
+  background: rgba(25, 42, 68, 0.55);
+  border: 1px solid rgba(255, 222, 138, 0.4);
+  transition: transform 0.12s ease;
+}
+
+.combo-wrap.pop {
+  transform: scale(1.16);
+}
+
+.combo-val {
+  font-size: 22px;
+  line-height: 1.05;
+  font-weight: 700;
+  color: #ffd875;
+}
+
+.combo-label {
+  font-size: 10px;
+  letter-spacing: 0.22em;
+  color: #f6e7c1;
+}
+
+.hud-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lanterns {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(12, 22, 39, 0.5);
+  border: 1px solid rgba(244, 232, 198, 0.22);
+  border-radius: 999px;
+  padding: 5px 10px;
+}
+
+.lantern-dot {
+  width: 13px;
+  height: 17px;
+  border-radius: 6px;
+  background: radial-gradient(circle at 50% 42%, #fff6cf 0%, #ffb74d 58%, #c75a26 100%);
+  box-shadow: 0 0 8px rgba(255, 193, 94, 0.85);
+  border: 1px solid rgba(255, 240, 200, 0.7);
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.lantern-dot.off {
+  background: #2b384d;
+  box-shadow: none;
+  border-color: rgba(180, 195, 215, 0.25);
+  opacity: 0.42;
+  transform: scale(0.86);
+}
+
+.icon-btn {
+  pointer-events: auto;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid rgba(244, 232, 198, 0.35);
+  background: rgba(14, 25, 43, 0.72);
+  color: #ffe8ad;
+  font-size: 16px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.12s ease, background 0.18s ease;
+}
+
+.icon-btn:active {
+  transform: scale(0.92);
+}
+
+.icon-btn.muted {
+  color: #8293ab;
+  border-color: rgba(150, 168, 192, 0.3);
+}
+
+/* 覆蓋層卡片（和紙質感） */
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(9, 17, 30, 0.56);
+  backdrop-filter: blur(4px);
+  z-index: 20;
+}
+
+.paper-card {
+  position: relative;
+  width: 100%;
+  max-width: 360px;
+  padding: 28px 22px 24px;
+  border-radius: 16px;
+  background: linear-gradient(165deg, #f7f0de 0%, #ede2c8 100%);
+  color: #243040;
+  box-shadow:
+    0 22px 48px rgba(4, 10, 20, 0.55),
+    inset 0 0 0 1px rgba(130, 108, 76, 0.28);
+  text-align: center;
+}
+
+.seal-mark {
+  display: inline-block;
+  padding: 3px 8px;
+  margin-bottom: 8px;
+  border: 1.5px solid #b54033;
+  color: #b54033;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.24em;
+  border-radius: 3px;
+}
+
+.game-title {
+  font-size: 32px;
+  letter-spacing: 0.18em;
+  color: #1a293d;
+  margin-bottom: 4px;
+}
+
+.subtitle {
+  font-size: 13px;
+  color: #5a6573;
+  letter-spacing: 0.14em;
+  margin-bottom: 18px;
+}
+
+.rules-box {
+  text-align: left;
+  background: rgba(255, 252, 244, 0.68);
+  border: 1px solid rgba(120, 104, 80, 0.22);
+  border-radius: 12px;
+  padding: 13px 14px;
+  margin-bottom: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rule-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+}
+
+.rule-tag {
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: #233a57;
+  color: #f8efd9;
+  margin-top: 2px;
+}
+
+.rule-item p {
+  font-size: 13px;
+  line-height: 1.5;
+  color: #2d3b4d;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Microsoft JhengHei", sans-serif;
+}
+
+.primary-btn {
+  width: 100%;
+  padding: 13px 18px;
+  border: none;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #c24b3c 0%, #9f3528 100%);
+  color: #fff8eb;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.24em;
+  cursor: pointer;
+  box-shadow: 0 8px 18px rgba(159, 53, 40, 0.35);
+  transition: transform 0.12s ease, filter 0.15s ease;
+  font-family: inherit;
+}
+
+.primary-btn:active {
+  transform: scale(0.97);
+  filter: brightness(0.95);
+}
+
+.hint-text {
+  margin-top: 11px;
+  font-size: 12px;
+  color: #6b727d;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Microsoft JhengHei", sans-serif;
+}
+
+/* 結算畫面 */
+.result-title {
+  font-size: 26px;
+  letter-spacing: 0.18em;
+  color: #1b2a3e;
+  margin-bottom: 4px;
+}
+
+.result-rank {
+  font-size: 14px;
+  color: #9e3d30;
+  letter-spacing: 0.18em;
+  font-weight: 700;
+  margin-bottom: 16px;
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.stat-cell {
+  background: rgba(255, 252, 244, 0.72);
+  border: 1px solid rgba(120, 104, 80, 0.2);
+  border-radius: 10px;
+  padding: 10px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.stat-name {
+  font-size: 11px;
+  color: #606d7c;
+  letter-spacing: 0.1em;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Microsoft JhengHei", sans-serif;
+}
+
+.stat-num {
+  font-size: 22px;
+  font-weight: 700;
+  color: #1b2e47;
+  font-variant-numeric: tabular-nums;
+}
+
+</style>
 </head>
 <body>
   <div id="game-shell">
@@ -93,7 +450,1496 @@
     </div>
   </div>
 
-  <script src="audio.js"></script>
-  <script src="game.js"></script>
+  <script>
+(function (global) {
+  "use strict";
+
+  // 日式陽音階（Yo scale: D, E, G, A, B）溫潤且具夜色氛圍
+  const PENTATONIC = [
+    293.66, // D4
+    329.63, // E4
+    392.00, // G4
+    440.00, // A4
+    493.88, // B4
+    587.33, // D5
+    659.25, // E5
+    783.99, // G5
+    880.00, // A5
+    987.77  // B5
+  ];
+
+  class SoundEngine {
+    constructor() {
+      this.ctx = null;
+      this.master = null;
+      this.rainGain = null;
+      this.rainSource = null;
+      this.muted = false;
+      this.ready = false;
+    }
+
+    unlock() {
+      const AudioCtx = global.AudioContext || global.webkitAudioContext;
+      if (!AudioCtx) return;
+
+      if (!this.ctx) {
+        this.ctx = new AudioCtx();
+        this.master = this.ctx.createGain();
+        this.master.gain.value = this.muted ? 0 : 0.72;
+        this.master.connect(this.ctx.destination);
+        this._initRain();
+        this.ready = true;
+      }
+
+      if (this.ctx.state === "suspended") {
+        this.ctx.resume().catch(function () {});
+      }
+    }
+
+    _initRain() {
+      if (!this.ctx) return;
+      const sampleRate = this.ctx.sampleRate;
+      const length = sampleRate * 2.5;
+      const buffer = this.ctx.createBuffer(1, length, sampleRate);
+      const data = buffer.getChannelData(0);
+
+      // 粉紅感柔和雨聲
+      let b0 = 0;
+      let b1 = 0;
+      let b2 = 0;
+      for (let i = 0; i < length; i++) {
+        const white = Math.random() * 2 - 1;
+        b0 = 0.997 * b0 + white * 0.029;
+        b1 = 0.985 * b1 + white * 0.032;
+        b2 = 0.950 * b2 + white * 0.048;
+        data[i] = (b0 + b1 + b2 + white * 0.02) * 0.35;
+      }
+
+      const source = this.ctx.createBufferSource();
+      source.buffer = buffer;
+      source.loop = true;
+
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = "bandpass";
+      filter.frequency.value = 1150;
+      filter.Q.value = 0.7;
+
+      const gain = this.ctx.createGain();
+      gain.gain.value = 0.0;
+
+      source.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.master);
+      source.start();
+
+      this.rainSource = source;
+      this.rainGain = gain;
+    }
+
+    setRainLevel(level) {
+      if (!this.ctx || !this.rainGain) return;
+      const now = this.ctx.currentTime;
+      this.rainGain.gain.cancelScheduledValues(now);
+      this.rainGain.gain.setTargetAtTime(level, now, 0.25);
+    }
+
+    toggleMute() {
+      this.muted = !this.muted;
+      if (this.ctx && this.master) {
+        const now = this.ctx.currentTime;
+        this.master.gain.setTargetAtTime(this.muted ? 0 : 0.72, now, 0.04);
+      }
+      return this.muted;
+    }
+
+    // 輕柔木鼓節拍
+    playBeat(accent) {
+      if (!this.ctx || this.muted) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+
+      osc.type = "triangle";
+      const startFreq = accent ? 175 : 138;
+      osc.frequency.setValueAtTime(startFreq, now);
+      osc.frequency.exponentialRampToValueAtTime(62, now + 0.09);
+
+      gain.gain.setValueAtTime(accent ? 0.13 : 0.075, now);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.11);
+
+      osc.connect(gain);
+      gain.connect(this.master);
+      osc.start(now);
+      osc.stop(now + 0.12);
+    }
+
+    // 轉傘揮動微風聲
+    playSpin() {
+      if (!this.ctx || this.muted) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(280, now);
+      osc.frequency.exponentialRampToValueAtTime(520, now + 0.07);
+      osc.frequency.exponentialRampToValueAtTime(220, now + 0.15);
+
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.09, now + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+
+      osc.connect(gain);
+      gain.connect(this.master);
+      osc.start(now);
+      osc.stop(now + 0.17);
+    }
+
+    // 成功彈接星雨露珠（隨連擊遞升的風鈴／水滴琴音）
+    playCatch(combo, isPerfect) {
+      if (!this.ctx || this.muted) return;
+      const now = this.ctx.currentTime;
+      const idx = Math.min(Math.max(combo - 1, 0), PENTATONIC.length - 1);
+      const baseFreq = PENTATONIC[idx];
+
+      // 主音（清透水滴鐘琴感）
+      const osc1 = this.ctx.createOscillator();
+      const gain1 = this.ctx.createGain();
+      osc1.type = "sine";
+      osc1.frequency.setValueAtTime(baseFreq, now);
+
+      gain1.gain.setValueAtTime(0.001, now);
+      gain1.gain.linearRampToValueAtTime(isPerfect ? 0.28 : 0.2, now + 0.012);
+      gain1.gain.exponentialRampToValueAtTime(0.0008, now + (isPerfect ? 0.52 : 0.34));
+
+      osc1.connect(gain1);
+      gain1.connect(this.master);
+      osc1.start(now);
+      osc1.stop(now + 0.55);
+
+      // 完美時疊加高八度泛音風鈴聲
+      if (isPerfect) {
+        const osc2 = this.ctx.createOscillator();
+        const gain2 = this.ctx.createGain();
+        osc2.type = "triangle";
+        osc2.frequency.setValueAtTime(baseFreq * 2, now + 0.035);
+
+        gain2.gain.setValueAtTime(0.001, now + 0.035);
+        gain2.gain.linearRampToValueAtTime(0.11, now + 0.05);
+        gain2.gain.exponentialRampToValueAtTime(0.0008, now + 0.42);
+
+        osc2.connect(gain2);
+        gain2.connect(this.master);
+        osc2.start(now + 0.035);
+        osc2.stop(now + 0.45);
+      }
+    }
+
+    // 撞到暗礁或漩渦的悶響
+    playHit() {
+      if (!this.ctx || this.muted) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(145, now);
+      osc.frequency.exponentialRampToValueAtTime(42, now + 0.28);
+
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.value = 340;
+
+      gain.gain.setValueAtTime(0.28, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.master);
+      osc.start(now);
+      osc.stop(now + 0.32);
+    }
+
+    // 航程結束的和弦餘韻
+    playGameOver() {
+      if (!this.ctx || this.muted) return;
+      const now = this.ctx.currentTime;
+      const notes = [440.0, 392.0, 293.66];
+      notes.forEach(function (freq, i) {
+        const t = now + i * 0.14;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, t);
+
+        gain.gain.setValueAtTime(0.001, t);
+        gain.gain.linearRampToValueAtTime(0.16, t + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0008, t + 0.72);
+
+        osc.connect(gain);
+        gain.connect(this.master);
+        osc.start(t);
+        osc.stop(t + 0.75);
+      }, this);
+    }
+  }
+
+  global.SoundEngine = SoundEngine;
+})(window);
+
+</script>
+  <script>
+(function () {
+  "use strict";
+
+  const W = 450;
+  const H = 800;
+  const BANK_W = 36;
+  const MAX_LANTERNS = 3;
+  const STORAGE_KEY = "rainy_firefly_boat_best_v1";
+
+  const canvas = document.getElementById("game-canvas");
+  const ctx = canvas.getContext("2d");
+
+  // UI 元素
+  const hudEl = document.getElementById("hud");
+  const scoreValEl = document.getElementById("score-val");
+  const stageBadgeEl = document.getElementById("stage-badge");
+  const comboWrapEl = document.getElementById("combo-wrap");
+  const comboValEl = document.getElementById("combo-val");
+  const lanternsEl = document.getElementById("lanterns");
+  const muteBtn = document.getElementById("mute-btn");
+  const muteIcon = document.getElementById("mute-icon");
+
+  const startOverlay = document.getElementById("start-overlay");
+  const startBtn = document.getElementById("start-btn");
+  const gameoverOverlay = document.getElementById("gameover-overlay");
+  const restartBtn = document.getElementById("restart-btn");
+  const resultRankEl = document.getElementById("result-rank");
+  const finalScoreEl = document.getElementById("final-score");
+  const finalComboEl = document.getElementById("final-combo");
+  const finalPerfectEl = document.getElementById("final-perfect");
+  const bestScoreEl = document.getElementById("best-score");
+
+  const sound = new window.SoundEngine();
+
+  // 離屏和紙紋理（提升手繪質感且效能極佳）
+  const paperCanvas = document.createElement("canvas");
+  paperCanvas.width = 256;
+  paperCanvas.height = 256;
+  const paperCtx = paperCanvas.getContext("2d");
+  (function buildPaperTexture() {
+    const img = paperCtx.createImageData(256, 256);
+    const d = img.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const v = 230 + Math.floor(Math.random() * 25);
+      d[i] = v;
+      d[i + 1] = v - 6;
+      d[i + 2] = v - 18;
+      d[i + 3] = 15 + Math.floor(Math.random() * 14);
+    }
+    paperCtx.putImageData(img, 0, 0);
+    // 細微宣紙纖維
+    paperCtx.strokeStyle = "rgba(255, 245, 224, 0.08)";
+    paperCtx.lineWidth = 1;
+    for (let i = 0; i < 45; i++) {
+      const x = Math.random() * 256;
+      const y = Math.random() * 256;
+      const len = 10 + Math.random() * 22;
+      const ang = Math.random() * Math.PI * 2;
+      paperCtx.beginPath();
+      paperCtx.moveTo(x, y);
+      paperCtx.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len);
+      paperCtx.stroke();
+    }
+  })();
+
+  let paperPattern = null;
+
+  // 狀態變數
+  let state = "title"; // title | playing | gameover
+  let bestScore = loadBestScore();
+
+  let score = 0;
+  let scoreFloat = 0;
+  let combo = 0;
+  let maxCombo = 0;
+  let perfectCount = 0;
+  let lanterns = MAX_LANTERNS;
+  let elapsed = 0;
+  let scrollY = 0;
+  let stageIndex = 0;
+
+  let shakeTime = 0;
+  let shakeMag = 0;
+  let beatTimer = 0;
+  let beatCount = 0;
+  let obstacleTimer = 0;
+
+  const boat = {
+    x: W * 0.5,
+    y: H * 0.74,
+    targetX: W * 0.5,
+    vx: 0,
+    tilt: 0,
+    invuln: 0,
+    umbrellaAngle: 0,
+    spinTimer: 0,
+    spinCooldown: 0,
+    spinWave: 0
+  };
+
+  let obstacles = [];
+  let dews = [];
+  let particles = [];
+  let ripples = [];
+  let floatTexts = [];
+  let ambientFireflies = [];
+  let rainDrops = [];
+  let waterStrokes = [];
+  let bankReeds = [];
+
+  // 鍵盤與觸控追蹤
+  const keys = { left: false, right: false };
+  const pointers = new Map();
+  let dragPointerId = null;
+
+  const STAGES = [
+    { name: "微雨", minTime: 0, speed: 175, bpm: 92, obstInterval: 1.55, dewEveryBeats: 4 },
+    { name: "夜霧", minTime: 16, speed: 215, bpm: 100, obstInterval: 1.25, dewEveryBeats: 4 },
+    { name: "驟雨", minTime: 38, speed: 255, bpm: 108, obstInterval: 1.02, dewEveryBeats: 3 },
+    { name: "百螢夜行", minTime: 68, speed: 295, bpm: 116, obstInterval: 0.86, dewEveryBeats: 3 }
+  ];
+
+  function loadBestScore() {
+    try {
+      const val = parseInt(window.localStorage.getItem(STORAGE_KEY), 10);
+      return isNaN(val) ? 0 : val;
+    } catch (e) {
+      return 0;
+    }
+  }
+
+  function saveBestScore(val) {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, String(val));
+    } catch (e) {
+      // 忽略儲存限制
+    }
+  }
+
+  function resize() {
+    const shell = document.getElementById("game-shell");
+    const availW = shell.clientWidth;
+    const availH = shell.clientHeight;
+    const ratio = W / H;
+
+    let displayW = availW;
+    let displayH = availW / ratio;
+    if (displayH > availH) {
+      displayH = availH;
+      displayW = availH * ratio;
+    }
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.style.width = Math.floor(displayW) + "px";
+    canvas.style.height = Math.floor(displayH) + "px";
+    canvas.width = Math.floor(W * dpr);
+    canvas.height = Math.floor(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    paperPattern = ctx.createPattern(paperCanvas, "repeat");
+  }
+
+  function initEnvironment() {
+    rainDrops = [];
+    for (let i = 0; i < 42; i++) {
+      rainDrops.push({
+        x: Math.random() * W,
+        y: Math.random() * H,
+        len: 14 + Math.random() * 18,
+        speed: 440 + Math.random() * 200,
+        alpha: 0.12 + Math.random() * 0.2
+      });
+    }
+
+    ambientFireflies = [];
+    for (let i = 0; i < 16; i++) {
+      ambientFireflies.push({
+        x: Math.random() * W,
+        y: Math.random() * H,
+        phase: Math.random() * Math.PI * 2,
+        r: 1.6 + Math.random() * 2.2,
+        vx: (Math.random() - 0.5) * 16,
+        vy: -8 - Math.random() * 18
+      });
+    }
+
+    waterStrokes = [];
+    for (let i = 0; i < 24; i++) {
+      waterStrokes.push({
+        x: BANK_W + Math.random() * (W - BANK_W * 2),
+        y: Math.random() * H,
+        w: 22 + Math.random() * 44,
+        alpha: 0.05 + Math.random() * 0.08
+      });
+    }
+
+    bankReeds = [];
+    for (let i = 0; i < 26; i++) {
+      bankReeds.push({
+        side: i % 2 === 0 ? -1 : 1,
+        y: (i / 26) * (H + 120),
+        len: 20 + Math.random() * 26,
+        curve: (Math.random() - 0.5) * 18
+      });
+    }
+  }
+
+  function renderLanternHUD() {
+    lanternsEl.innerHTML = "";
+    for (let i = 0; i < MAX_LANTERNS; i++) {
+      const dot = document.createElement("span");
+      dot.className = "lantern-dot" + (i < lanterns ? "" : " off");
+      lanternsEl.appendChild(dot);
+    }
+  }
+
+  function updateHUD() {
+    scoreValEl.textContent = String(score);
+    stageBadgeEl.textContent = STAGES[stageIndex].name;
+    if (combo >= 2) {
+      comboWrapEl.classList.remove("hidden");
+      comboValEl.textContent = String(combo);
+    } else {
+      comboWrapEl.classList.add("hidden");
+    }
+  }
+
+  function popComboUI() {
+    comboWrapEl.classList.remove("pop");
+    void comboWrapEl.offsetWidth;
+    comboWrapEl.classList.add("pop");
+  }
+
+  function resetGame() {
+    score = 0;
+    scoreFloat = 0;
+    combo = 0;
+    maxCombo = 0;
+    perfectCount = 0;
+    lanterns = MAX_LANTERNS;
+    elapsed = 0;
+    scrollY = 0;
+    stageIndex = 0;
+
+    shakeTime = 0;
+    shakeMag = 0;
+    beatTimer = 0;
+    beatCount = 0;
+    obstacleTimer = 0.9;
+
+    boat.x = W * 0.5;
+    boat.targetX = W * 0.5;
+    boat.vx = 0;
+    boat.tilt = 0;
+    boat.invuln = 0;
+    boat.umbrellaAngle = 0;
+    boat.spinTimer = 0;
+    boat.spinCooldown = 0;
+    boat.spinWave = 0;
+
+    obstacles = [];
+    dews = [];
+    particles = [];
+    ripples = [];
+    floatTexts = [];
+    pointers.clear();
+    dragPointerId = null;
+
+    renderLanternHUD();
+    updateHUD();
+  }
+
+  function startGame() {
+    sound.unlock();
+    sound.setRainLevel(0.14);
+    resetGame();
+    state = "playing";
+    startOverlay.classList.add("hidden");
+    gameoverOverlay.classList.add("hidden");
+    hudEl.classList.remove("hidden");
+    sound.playSpin();
+  }
+
+  function endGame() {
+    state = "gameover";
+    sound.setRainLevel(0.05);
+    sound.playGameOver();
+
+    if (score > bestScore) {
+      bestScore = score;
+      saveBestScore(bestScore);
+    }
+
+    finalScoreEl.textContent = String(score);
+    finalComboEl.textContent = String(maxCombo);
+    finalPerfectEl.textContent = String(perfectCount);
+    bestScoreEl.textContent = String(bestScore);
+
+    let rank = "初渡夜客";
+    if (score >= 4500) rank = "百螢渡河宗師";
+    else if (score >= 2800) rank = "星雨聽傘師";
+    else if (score >= 1500) rank = "提燈夜行者";
+    else if (score >= 700) rank = "月下輕舟客";
+    resultRankEl.textContent = rank;
+
+    hudEl.classList.add("hidden");
+    gameoverOverlay.classList.remove("hidden");
+  }
+
+  function spawnObstacle() {
+    const stage = STAGES[stageIndex];
+    const minX = BANK_W + 44;
+    const maxX = W - BANK_W - 44;
+    const isWhirlpool = stageIndex >= 1 && Math.random() < 0.34;
+
+    const x = minX + Math.random() * (maxX - minX);
+    const radius = isWhirlpool ? 28 + Math.random() * 8 : 22 + Math.random() * 11;
+
+    // 手繪不規則岩石頂點
+    const verts = [];
+    const sides = 7 + Math.floor(Math.random() * 3);
+    for (let i = 0; i < sides; i++) {
+      const ang = (i / sides) * Math.PI * 2;
+      const dist = radius * (0.78 + Math.random() * 0.32);
+      verts.push({ x: Math.cos(ang) * dist, y: Math.sin(ang) * dist });
+    }
+
+    obstacles.push({
+      type: isWhirlpool ? "whirlpool" : "rock",
+      x: x,
+      y: -radius - 30,
+      r: radius,
+      speed: stage.speed * (isWhirlpool ? 0.92 : 1.0),
+      angle: Math.random() * Math.PI * 2,
+      verts: verts
+    });
+
+    // 驟雨以上偶爾出現雙暗礁通道（保留足夠寬度給小舟穿過）
+    if (stageIndex >= 2 && !isWhirlpool && Math.random() < 0.32) {
+      const gap = 128;
+      const otherX = x < W * 0.5 ? x + gap + 32 : x - gap - 32;
+      if (otherX > minX && otherX < maxX) {
+        const r2 = 21 + Math.random() * 7;
+        const v2 = [];
+        for (let i = 0; i < 7; i++) {
+          const ang = (i / 7) * Math.PI * 2;
+          const dist = r2 * (0.8 + Math.random() * 0.28);
+          v2.push({ x: Math.cos(ang) * dist, y: Math.sin(ang) * dist });
+        }
+        obstacles.push({
+          type: "rock",
+          x: otherX,
+          y: -r2 - 65,
+          r: r2,
+          speed: stage.speed,
+          angle: Math.random() * Math.PI * 2,
+          verts: v2
+        });
+      }
+    }
+  }
+
+  function spawnDew(beatDuration) {
+    // 落在小舟附近可公平觸及的範圍，同時避開河岸
+    const minX = BANK_W + 58;
+    const maxX = W - BANK_W - 58;
+    const offset = (Math.random() - 0.5) * 190;
+    const targetX = Math.max(minX, Math.min(maxX, boat.x + offset));
+    const travelTime = beatDuration * 2; // 兩拍落地，節拍好抓
+
+    dews.push({
+      x: targetX,
+      y: boat.y - 8,
+      totalTime: travelTime,
+      timeLeft: travelTime,
+      resolved: false
+    });
+  }
+
+  function triggerUmbrellaSpin() {
+    if (state !== "playing") return;
+    if (boat.spinCooldown > 0) return;
+
+    boat.spinTimer = 0.34;
+    boat.spinCooldown = 0.16;
+    boat.spinWave = 1.0;
+    sound.playSpin();
+
+    // 傘緣水花粒子
+    for (let i = 0; i < 10; i++) {
+      const ang = (i / 10) * Math.PI * 2 + Math.random() * 0.3;
+      particles.push({
+        x: boat.x + Math.cos(ang) * 28,
+        y: boat.y + Math.sin(ang) * 28,
+        vx: Math.cos(ang) * (55 + Math.random() * 40),
+        vy: Math.sin(ang) * (55 + Math.random() * 40),
+        life: 0.38,
+        maxLife: 0.38,
+        r: 2.2 + Math.random() * 2,
+        color: "#f9e3a4",
+        type: "spark"
+      });
+    }
+
+    // 檢查是否彈接到節奏星雨露珠
+    let bestDew = null;
+    let bestDiff = Infinity;
+
+    for (let i = 0; i < dews.length; i++) {
+      const d = dews[i];
+      if (d.resolved) continue;
+      const dx = d.x - boat.x;
+      const dy = d.y - boat.y;
+      const dist = Math.hypot(dx, dy);
+      const timeDiff = Math.abs(d.timeLeft);
+
+      if (dist <= 108 && timeDiff <= 0.30 && timeDiff < bestDiff) {
+        bestDiff = timeDiff;
+        bestDew = d;
+      }
+    }
+
+    if (bestDew) {
+      bestDew.resolved = true;
+      const isPerfect = bestDiff <= 0.145;
+      combo += 1;
+      if (combo > maxCombo) maxCombo = combo;
+      if (isPerfect) perfectCount += 1;
+
+      const gain = isPerfect ? 150 + combo * 15 : 90 + combo * 8;
+      score += gain;
+      updateHUD();
+      popComboUI();
+      sound.playCatch(combo, isPerfect);
+
+      // 水彩金色漣漪
+      ripples.push({
+        x: bestDew.x,
+        y: bestDew.y,
+        r: 14,
+        maxR: isPerfect ? 105 : 74,
+        alpha: 0.85,
+        color: isPerfect ? "rgba(255, 224, 130," : "rgba(182, 232, 224,"
+      });
+
+      // 爆出飛向提燈的水彩螢火蟲
+      const count = isPerfect ? 18 : 11;
+      for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 45 + Math.random() * 110;
+        particles.push({
+          x: bestDew.x,
+          y: bestDew.y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 20,
+          life: 0.65 + Math.random() * 0.45,
+          maxLife: 1.1,
+          r: 2.5 + Math.random() * 2.8,
+          color: isPerfect ? "#ffe58f" : "#a8f0dc",
+          type: "firefly"
+        });
+      }
+
+      floatTexts.push({
+        x: bestDew.x,
+        y: bestDew.y - 24,
+        text: isPerfect ? "極・+" + gain : "佳・+" + gain,
+        color: isPerfect ? "#ffe28a" : "#c6f4e6",
+        life: 0.82,
+        maxLife: 0.82
+      });
+
+      if (isPerfect) {
+        shakeTime = 0.1;
+        shakeMag = 3.2;
+      }
+    }
+  }
+
+  function damageBoat() {
+    if (boat.invuln > 0) return;
+    lanterns -= 1;
+    combo = 0;
+    boat.invuln = 1.45;
+    shakeTime = 0.28;
+    shakeMag = 7.5;
+    sound.playHit();
+    renderLanternHUD();
+    updateHUD();
+
+    for (let i = 0; i < 16; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 40 + Math.random() * 95;
+      particles.push({
+        x: boat.x,
+        y: boat.y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        life: 0.55,
+        maxLife: 0.55,
+        r: 2.5 + Math.random() * 3,
+        color: "#e6735c",
+        type: "spark"
+      });
+    }
+
+    floatTexts.push({
+      x: boat.x,
+      y: boat.y - 38,
+      text: "提燈微暗",
+      color: "#ffb199",
+      life: 0.85,
+      maxLife: 0.85
+    });
+
+    if (lanterns <= 0) {
+      endGame();
+    }
+  }
+
+  function update(dt) {
+    // 背景雨滴與微螢火在標題畫面也持續飄動
+    for (let i = 0; i < rainDrops.length; i++) {
+      const r = rainDrops[i];
+      r.x -= r.speed * 0.16 * dt;
+      r.y += r.speed * dt;
+      if (r.y > H + 20) {
+        r.y = -20;
+        r.x = Math.random() * (W + 80);
+        if (Math.random() < 0.22) {
+          ripples.push({
+            x: BANK_W + Math.random() * (W - BANK_W * 2),
+            y: Math.random() * H,
+            r: 2,
+            maxR: 18 + Math.random() * 14,
+            alpha: 0.28,
+            color: "rgba(173, 211, 232,"
+          });
+        }
+      }
+    }
+
+    for (let i = 0; i < ambientFireflies.length; i++) {
+      const f = ambientFireflies[i];
+      f.phase += dt * 2.4;
+      f.x += (f.vx + Math.sin(f.phase) * 14) * dt;
+      f.y += f.vy * dt;
+      if (f.y < -15) {
+        f.y = H + 15;
+        f.x = Math.random() * W;
+      }
+      if (f.x < 0) f.x = W;
+      if (f.x > W) f.x = 0;
+    }
+
+    // 漣漪更新
+    for (let i = ripples.length - 1; i >= 0; i--) {
+      const rp = ripples[i];
+      rp.r += (rp.maxR - rp.r) * Math.min(1, dt * 4.5) + 18 * dt;
+      rp.alpha -= dt * 0.85;
+      if (rp.alpha <= 0) ripples.splice(i, 1);
+    }
+
+    // 粒子更新
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.life -= dt;
+      if (p.life <= 0) {
+        particles.splice(i, 1);
+        continue;
+      }
+      if (p.type === "firefly") {
+        // 緩緩飄向小舟提燈再散開
+        p.vx += (boat.x - p.x) * 1.4 * dt;
+        p.vy += (boat.y - 34 - p.y) * 1.4 * dt;
+        p.vx *= 0.96;
+        p.vy *= 0.96;
+      } else {
+        p.vx *= 0.94;
+        p.vy *= 0.94;
+      }
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+    }
+
+    // 浮動文字更新
+    for (let i = floatTexts.length - 1; i >= 0; i--) {
+      const ft = floatTexts[i];
+      ft.life -= dt;
+      ft.y -= 34 * dt;
+      if (ft.life <= 0) floatTexts.splice(i, 1);
+    }
+
+    if (state !== "playing") {
+      scrollY += 45 * dt;
+      boat.umbrellaAngle += dt * 0.35;
+      return;
+    }
+
+    elapsed += dt;
+
+    // 判斷目前階段
+    for (let i = STAGES.length - 1; i >= 0; i--) {
+      if (elapsed >= STAGES[i].minTime) {
+        if (stageIndex !== i) {
+          stageIndex = i;
+          updateHUD();
+          floatTexts.push({
+            x: W * 0.5,
+            y: H * 0.36,
+            text: "—" + STAGES[i].name + "—",
+            color: "#ffe8ad",
+            life: 1.4,
+            maxLife: 1.4
+          });
+        }
+        break;
+      }
+    }
+
+    const stage = STAGES[stageIndex];
+    const flowSpeed = stage.speed;
+    scrollY += flowSpeed * dt;
+
+    // 航行距離基礎得分
+    scoreFloat += dt * 10;
+    if (scoreFloat >= 1) {
+      const add = Math.floor(scoreFloat);
+      score += add;
+      scoreFloat -= add;
+      scoreValEl.textContent = String(score);
+    }
+
+    // 水紋與河岸捲動
+    for (let i = 0; i < waterStrokes.length; i++) {
+      const ws = waterStrokes[i];
+      ws.y += flowSpeed * 0.72 * dt;
+      if (ws.y > H + 20) {
+        ws.y = -20;
+        ws.x = BANK_W + Math.random() * (W - BANK_W * 2);
+      }
+    }
+    for (let i = 0; i < bankReeds.length; i++) {
+      const br = bankReeds[i];
+      br.y += flowSpeed * 0.88 * dt;
+      if (br.y > H + 60) br.y = -60;
+    }
+
+    // 鍵盤輔助控制
+    const keySpeed = 310;
+    if (keys.left) boat.targetX -= keySpeed * dt;
+    if (keys.right) boat.targetX += keySpeed * dt;
+
+    const minBoatX = BANK_W + 30;
+    const maxBoatX = W - BANK_W - 30;
+    boat.targetX = Math.max(minBoatX, Math.min(maxBoatX, boat.targetX));
+
+    // 小舟慣性移動與傾斜
+    const prevX = boat.x;
+    boat.x += (boat.targetX - boat.x) * Math.min(1, dt * 14);
+    boat.vx = (boat.x - prevX) / Math.max(dt, 0.001);
+    const desiredTilt = Math.max(-0.28, Math.min(0.28, boat.vx * 0.00085));
+    boat.tilt += (desiredTilt - boat.tilt) * Math.min(1, dt * 12);
+
+    if (boat.invuln > 0) boat.invuln -= dt;
+    if (boat.spinCooldown > 0) boat.spinCooldown -= dt;
+    if (boat.spinTimer > 0) {
+      boat.spinTimer -= dt;
+      boat.umbrellaAngle += dt * 15;
+    } else {
+      boat.umbrellaAngle += dt * 0.45;
+    }
+    if (boat.spinWave > 0) {
+      boat.spinWave = Math.max(0, boat.spinWave - dt * 3.0);
+    }
+
+    // 畫面微震動衰減
+    if (shakeTime > 0) {
+      shakeTime = Math.max(0, shakeTime - dt);
+    }
+
+    // 節拍器（同步背景木鼓與星雨露珠）
+    const beatDuration = 60 / stage.bpm;
+    beatTimer += dt;
+    if (beatTimer >= beatDuration) {
+      beatTimer -= beatDuration;
+      beatCount += 1;
+      sound.playBeat(beatCount % 4 === 1);
+
+      if (beatCount % stage.dewEveryBeats === 0) {
+        spawnDew(beatDuration);
+      }
+    }
+
+    // 障礙物生成與移動
+    obstacleTimer -= dt;
+    if (obstacleTimer <= 0) {
+      spawnObstacle();
+      obstacleTimer = stage.obstInterval * (0.85 + Math.random() * 0.3);
+    }
+
+    for (let i = obstacles.length - 1; i >= 0; i--) {
+      const ob = obstacles[i];
+      ob.y += ob.speed * dt;
+      if (ob.type === "whirlpool") {
+        ob.angle += dt * 2.8;
+        // 靠近漩渦有輕微水流拉力
+        const dx = ob.x - boat.x;
+        const dy = ob.y - boat.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < ob.r + 75 && dist > 10) {
+          const pull = (1 - dist / (ob.r + 75)) * 85 * dt;
+          boat.targetX += (dx / dist) * pull;
+        }
+      }
+
+      // 碰撞判定（小舟核心碰撞半徑偏友善）
+      const hitDist = Math.hypot(ob.x - boat.x, ob.y - boat.y);
+      if (hitDist < ob.r * 0.8 + 16) {
+        damageBoat();
+        obstacles.splice(i, 1);
+        continue;
+      }
+
+      if (ob.y > H + ob.r + 40) {
+        obstacles.splice(i, 1);
+      }
+    }
+
+    // 星雨露珠更新
+    for (let i = dews.length - 1; i >= 0; i--) {
+      const d = dews[i];
+      d.timeLeft -= dt;
+
+      if (d.resolved) {
+        dews.splice(i, 1);
+        continue;
+      }
+
+      // 超過最晚判定窗，落水化成漣漪
+      if (d.timeLeft < -0.26) {
+        if (combo > 0) {
+          combo = 0;
+          updateHUD();
+        }
+        ripples.push({
+          x: d.x,
+          y: d.y,
+          r: 8,
+          maxR: 46,
+          alpha: 0.45,
+          color: "rgba(145, 198, 224,"
+        });
+        dews.splice(i, 1);
+      }
+    }
+  }
+
+  // ===== 日系手繪渲染區 =====
+
+  function drawBackground() {
+    // 靛藍夜河水彩漸層
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, "#102138");
+    grad.addColorStop(0.45, "#152b47");
+    grad.addColorStop(1, "#0d1c30");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    // 河面柔和月光倒影
+    const moonGrad = ctx.createRadialGradient(W * 0.5, H * 0.14, 12, W * 0.5, H * 0.2, 220);
+    moonGrad.addColorStop(0, "rgba(250, 236, 196, 0.16)");
+    moonGrad.addColorStop(0.55, "rgba(142, 184, 214, 0.06)");
+    moonGrad.addColorStop(1, "rgba(16, 33, 56, 0)");
+    ctx.fillStyle = moonGrad;
+    ctx.fillRect(0, 0, W, H * 0.55);
+
+    // 水彩流動筆觸
+    ctx.lineCap = "round";
+    for (let i = 0; i < waterStrokes.length; i++) {
+      const ws = waterStrokes[i];
+      ctx.strokeStyle = "rgba(164, 206, 230, " + ws.alpha + ")";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(ws.x - ws.w * 0.5, ws.y);
+      ctx.quadraticCurveTo(ws.x, ws.y + 4, ws.x + ws.w * 0.5, ws.y);
+      ctx.stroke();
+    }
+
+    // 河岸水墨剪影
+    ctx.fillStyle = "#0a1423";
+    ctx.fillRect(0, 0, BANK_W, H);
+    ctx.fillRect(W - BANK_W, 0, BANK_W, H);
+
+    // 河岸邊緣淡青水氣
+    ctx.fillStyle = "rgba(130, 175, 202, 0.12)";
+    ctx.fillRect(BANK_W, 0, 6, H);
+    ctx.fillRect(W - BANK_W - 6, 0, 6, H);
+
+    // 兩岸手繪蘆葦剪影
+    ctx.strokeStyle = "#14263d";
+    ctx.lineWidth = 2.4;
+    for (let i = 0; i < bankReeds.length; i++) {
+      const br = bankReeds[i];
+      const baseX = br.side < 0 ? BANK_W - 4 : W - BANK_W + 4;
+      const tipX = baseX - br.side * br.len;
+      const sway = Math.sin(scrollY * 0.015 + i) * 5;
+      ctx.beginPath();
+      ctx.moveTo(baseX, br.y);
+      ctx.quadraticCurveTo(baseX - br.side * br.len * 0.5, br.y + br.curve, tipX, br.y + br.curve + sway);
+      ctx.stroke();
+    }
+  }
+
+  function drawRipples() {
+    for (let i = 0; i < ripples.length; i++) {
+      const rp = ripples[i];
+      ctx.strokeStyle = rp.color + Math.max(0, rp.alpha).toFixed(3) + ")";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+
+  function drawObstacles() {
+    for (let i = 0; i < obstacles.length; i++) {
+      const ob = obstacles[i];
+      ctx.save();
+      ctx.translate(ob.x, ob.y);
+
+      if (ob.type === "whirlpool") {
+        // 手繪漩渦
+        ctx.rotate(ob.angle);
+        const wGrad = ctx.createRadialGradient(0, 0, 3, 0, 0, ob.r + 8);
+        wGrad.addColorStop(0, "rgba(6, 13, 24, 0.92)");
+        wGrad.addColorStop(0.65, "rgba(25, 62, 92, 0.55)");
+        wGrad.addColorStop(1, "rgba(130, 192, 218, 0)");
+        ctx.fillStyle = wGrad;
+        ctx.beginPath();
+        ctx.arc(0, 0, ob.r + 8, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = "rgba(195, 232, 245, 0.65)";
+        ctx.lineWidth = 2;
+        for (let arm = 0; arm < 3; arm++) {
+          ctx.beginPath();
+          const startA = (arm * Math.PI * 2) / 3;
+          for (let t = 0.2; t <= 1; t += 0.08) {
+            const rad = t * ob.r;
+            const a = startA + t * 2.6;
+            const px = Math.cos(a) * rad;
+            const py = Math.sin(a) * rad;
+            if (t === 0.2) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.stroke();
+        }
+      } else {
+        // 墨色暗礁＋白色浪花邊緣
+        ctx.strokeStyle = "rgba(204, 230, 242, 0.48)";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        for (let j = 0; j < ob.verts.length; j++) {
+          const v = ob.verts[j];
+          if (j === 0) ctx.moveTo(v.x * 1.12, v.y * 1.12);
+          else ctx.lineTo(v.x * 1.12, v.y * 1.12);
+        }
+        ctx.closePath();
+        ctx.stroke();
+
+        ctx.fillStyle = "#182433";
+        ctx.beginPath();
+        for (let j = 0; j < ob.verts.length; j++) {
+          const v = ob.verts[j];
+          if (j === 0) ctx.moveTo(v.x, v.y);
+          else ctx.lineTo(v.x, v.y);
+        }
+        ctx.closePath();
+        ctx.fill();
+
+        // 水墨高光輪廓
+        ctx.strokeStyle = "#48607a";
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+  }
+
+  function drawDews() {
+    for (let i = 0; i < dews.length; i++) {
+      const d = dews[i];
+      const progress = Math.max(0, Math.min(1.2, 1 - d.timeLeft / d.totalTime));
+      const outerR = Math.max(18, 78 - progress * 56);
+      const inPerfect = Math.abs(d.timeLeft) <= 0.145;
+      const inGood = Math.abs(d.timeLeft) <= 0.30;
+
+      ctx.save();
+      ctx.translate(d.x, d.y);
+
+      // 內圈目標判定環
+      ctx.strokeStyle = inPerfect
+        ? "rgba(255, 224, 125, 0.95)"
+        : inGood
+        ? "rgba(255, 236, 175, 0.72)"
+        : "rgba(235, 225, 195, 0.35)";
+      ctx.lineWidth = inPerfect ? 3.2 : 1.8;
+      ctx.beginPath();
+      ctx.arc(0, 0, 22, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // 隨節拍收縮的水彩光環
+      ctx.strokeStyle = inPerfect ? "#ffe07a" : "rgba(255, 228, 152, 0.78)";
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(0, 0, outerR, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // 空中墜落的星雨露珠
+      const dropY = -Math.max(0, d.timeLeft) * 210;
+      const dewGrad = ctx.createRadialGradient(0, dropY, 1, 0, dropY, 15);
+      dewGrad.addColorStop(0, "#fffdf2");
+      dewGrad.addColorStop(0.45, "#ffd972");
+      dewGrad.addColorStop(1, "rgba(255, 210, 100, 0)");
+      ctx.fillStyle = dewGrad;
+      ctx.beginPath();
+      ctx.arc(0, dropY, 15, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 露珠水滴核
+      ctx.fillStyle = "#fff9df";
+      ctx.beginPath();
+      ctx.moveTo(0, dropY - 9);
+      ctx.quadraticCurveTo(6, dropY, 0, dropY + 7);
+      ctx.quadraticCurveTo(-6, dropY, 0, dropY - 9);
+      ctx.fill();
+
+      ctx.restore();
+    }
+  }
+
+  function drawBoat() {
+    ctx.save();
+    ctx.translate(boat.x, boat.y);
+
+    // 船尾水波尾跡
+    ctx.strokeStyle = "rgba(182, 222, 238, 0.28)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-12, 34);
+    ctx.quadraticCurveTo(-22, 58, -30, 84);
+    ctx.moveTo(12, 34);
+    ctx.quadraticCurveTo(22, 58, 30, 84);
+    ctx.stroke();
+
+    // 轉傘衝擊水彩光圈
+    if (boat.spinWave > 0) {
+      const waveR = 34 + (1 - boat.spinWave) * 70;
+      ctx.strokeStyle = "rgba(255, 224, 140, " + (boat.spinWave * 0.72).toFixed(3) + ")";
+      ctx.lineWidth = 3 * boat.spinWave;
+      ctx.beginPath();
+      ctx.arc(0, 0, waveR, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // 受傷無敵閃爍
+    if (boat.invuln > 0 && Math.floor(boat.invuln * 14) % 2 === 0) {
+      ctx.globalAlpha = 0.45;
+    }
+
+    ctx.rotate(boat.tilt);
+
+    // 船身（手繪深褐木舟）
+    ctx.fillStyle = "#4d3326";
+    ctx.strokeStyle = "#261710";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, -42);
+    ctx.quadraticCurveTo(20, -10, 15, 36);
+    ctx.quadraticCurveTo(0, 44, -15, 36);
+    ctx.quadraticCurveTo(-20, -10, 0, -42);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // 船艙木板紋路
+    ctx.strokeStyle = "#6e4b38";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(-11, -6);
+    ctx.lineTo(11, -6);
+    ctx.moveTo(-12, 16);
+    ctx.lineTo(12, 16);
+    ctx.stroke();
+
+    // 船頭暖黃和紙提燈與光暈
+    const glowScale = combo >= 5 ? 1.35 : 1.0;
+    const glowR = (42 + Math.sin(elapsed * 6) * 4) * glowScale;
+    const lanternGrad = ctx.createRadialGradient(0, -38, 2, 0, -38, glowR);
+    lanternGrad.addColorStop(0, "rgba(255, 240, 185, 0.85)");
+    lanternGrad.addColorStop(0.45, "rgba(255, 180, 76, 0.35)");
+    lanternGrad.addColorStop(1, "rgba(255, 160, 60, 0)");
+    ctx.fillStyle = lanternGrad;
+    ctx.beginPath();
+    ctx.arc(0, -38, glowR, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#ffdf8c";
+    ctx.strokeStyle = "#9e4920";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.ellipse(0, -38, 5.5, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // 手繪朱紅油紙傘（置於船身中央）
+    ctx.save();
+    ctx.translate(0, 4);
+    ctx.rotate(boat.umbrellaAngle);
+
+    const umbR = 26;
+    // 傘影
+    ctx.fillStyle = "rgba(8, 15, 26, 0.35)";
+    ctx.beginPath();
+    ctx.arc(3, 5, umbR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 傘面底色（象牙白＋朱紅外環）
+    const umbGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, umbR);
+    umbGrad.addColorStop(0, "#fff8e8");
+    umbGrad.addColorStop(0.42, "#f3e3c3");
+    umbGrad.addColorStop(0.46, "#c24436");
+    umbGrad.addColorStop(1, "#8f2c22");
+    ctx.fillStyle = umbGrad;
+    ctx.beginPath();
+    ctx.arc(0, 0, umbR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 12 根細竹傘骨
+    ctx.strokeStyle = "rgba(255, 242, 214, 0.55)";
+    ctx.lineWidth = 1.1;
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(a) * umbR, Math.sin(a) * umbR);
+      ctx.stroke();
+    }
+
+    // 傘外緣手繪線與傘頂木扣
+    ctx.strokeStyle = "#5c1d17";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.arc(0, 0, umbR, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.fillStyle = "#3c2317";
+    ctx.beginPath();
+    ctx.arc(0, 0, 4, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+    ctx.restore();
+  }
+
+  function drawAtmosphere() {
+    // 飄浮背景螢火蟲
+    for (let i = 0; i < ambientFireflies.length; i++) {
+      const f = ambientFireflies[i];
+      const alpha = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(f.phase));
+      ctx.fillStyle = "rgba(255, 232, 138, " + alpha.toFixed(3) + ")";
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 互動爆散粒子（螢火與水花）
+    for (let i = 0; i < particles.length; i++) {
+      const p = particles[i];
+      const ratio = Math.max(0, p.life / p.maxLife);
+      ctx.save();
+      ctx.globalAlpha = ratio;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r * (0.5 + 0.5 * ratio), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 斜雨絲
+    ctx.lineWidth = 1.1;
+    for (let i = 0; i < rainDrops.length; i++) {
+      const r = rainDrops[i];
+      ctx.strokeStyle = "rgba(205, 228, 244, " + r.alpha + ")";
+      ctx.beginPath();
+      ctx.moveTo(r.x, r.y);
+      ctx.lineTo(r.x - r.len * 0.16, r.y + r.len);
+      ctx.stroke();
+    }
+
+    // 浮動判定字
+    ctx.textAlign = "center";
+    ctx.font = 'bold 17px "Hiragino Mincho ProN", "Noto Serif TC", serif';
+    for (let i = 0; i < floatTexts.length; i++) {
+      const ft = floatTexts[i];
+      const alpha = Math.max(0, ft.life / ft.maxLife);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = "rgba(10, 18, 30, 0.65)";
+      ctx.fillText(ft.text, ft.x + 1, ft.y + 1);
+      ctx.fillStyle = ft.color;
+      ctx.fillText(ft.text, ft.x, ft.y);
+      ctx.restore();
+    }
+
+    // 疊加細膩和紙紋理
+    if (paperPattern) {
+      ctx.save();
+      ctx.fillStyle = paperPattern;
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+  }
+
+  function render() {
+    ctx.save();
+    if (shakeTime > 0) {
+      const dx = (Math.random() - 0.5) * 2 * shakeMag;
+      const dy = (Math.random() - 0.5) * 2 * shakeMag;
+      ctx.translate(dx, dy);
+    }
+
+    drawBackground();
+    drawRipples();
+    drawObstacles();
+    drawDews();
+    drawBoat();
+    drawAtmosphere();
+
+    ctx.restore();
+  }
+
+  // ===== 輸入事件（單指拖曳 + 輕點轉傘，相容手機觸控與滑鼠） =====
+
+  function toLogicalX(clientX) {
+    const rect = canvas.getBoundingClientRect();
+    return ((clientX - rect.left) / rect.width) * W;
+  }
+
+  canvas.addEventListener("pointerdown", function (e) {
+    if (state !== "playing") return;
+    e.preventDefault();
+    canvas.setPointerCapture(e.pointerId);
+
+    const lx = toLogicalX(e.clientX);
+    pointers.set(e.pointerId, {
+      startX: lx,
+      lastX: lx,
+      startTime: performance.now(),
+      moved: 0
+    });
+
+    if (dragPointerId === null) {
+      dragPointerId = e.pointerId;
+    } else {
+      // 第二根手指輕點可直接觸發轉傘
+      triggerUmbrellaSpin();
+    }
+  });
+
+  canvas.addEventListener("pointermove", function (e) {
+    if (state !== "playing") return;
+    const p = pointers.get(e.pointerId);
+    if (!p) return;
+    e.preventDefault();
+
+    const lx = toLogicalX(e.clientX);
+    const dx = lx - p.lastX;
+    p.moved += Math.abs(dx);
+    p.lastX = lx;
+
+    if (e.pointerId === dragPointerId) {
+      boat.targetX += dx * 1.15;
+    }
+  });
+
+  function handlePointerEnd(e) {
+    const p = pointers.get(e.pointerId);
+    if (!p) return;
+    const duration = performance.now() - p.startTime;
+
+    // 短按且位移小 -> 判定為輕點轉傘
+    if (p.moved < 15 && duration < 300) {
+      triggerUmbrellaSpin();
+    }
+
+    pointers.delete(e.pointerId);
+    if (dragPointerId === e.pointerId) {
+      const next = pointers.keys().next();
+      dragPointerId = next.done ? null : next.value;
+    }
+  }
+
+  canvas.addEventListener("pointerup", handlePointerEnd);
+  canvas.addEventListener("pointercancel", handlePointerEnd);
+
+  // 電腦鍵盤輔助
+  window.addEventListener("keydown", function (e) {
+    if (e.code === "ArrowLeft" || e.code === "KeyA") keys.left = true;
+    if (e.code === "ArrowRight" || e.code === "KeyD") keys.right = true;
+    if (e.code === "Space" && state === "playing") {
+      e.preventDefault();
+      triggerUmbrellaSpin();
+    }
+  });
+
+  window.addEventListener("keyup", function (e) {
+    if (e.code === "ArrowLeft" || e.code === "KeyA") keys.left = false;
+    if (e.code === "ArrowRight" || e.code === "KeyD") keys.right = false;
+  });
+
+  // 按鈕事件
+  startBtn.addEventListener("click", startGame);
+  restartBtn.addEventListener("click", startGame);
+
+  muteBtn.addEventListener("click", function () {
+    sound.unlock();
+    const muted = sound.toggleMute();
+    muteBtn.classList.toggle("muted", muted);
+    muteIcon.textContent = muted ? "×" : "♪";
+  });
+
+  window.addEventListener("resize", resize);
+
+  // 主迴圈
+  let lastTime = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+    update(dt);
+    render();
+    window.requestAnimationFrame(loop);
+  }
+
+  resize();
+  initEnvironment();
+  renderLanternHUD();
+  window.requestAnimationFrame(loop);
+})();
+
+</script>
 </body>
 </html>
